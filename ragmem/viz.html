@@ -1,0 +1,505 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ragmem · Vector map</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#6d7b91;--line:#e4eaf2;--blue:#4868e8;--teal:#20a88a;--paper:#fff}
+*{box-sizing:border-box}
+body{width:100%;height:100vh;height:100dvh;margin:0;overflow:hidden;background:#f3f6fb;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{position:relative;width:100%;height:100%;min-height:0}
+.toolbar,.panel{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #243a5a18;backdrop-filter:blur(14px)}
+.toolbar{position:absolute;z-index:3;top:14px;left:50%;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 28px);padding:7px 9px;transform:translateX(-50%)}
+.mode-controls,.dimension-controls{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid #e8edf5;border-radius:11px;background:#f6f8fc}
+button{font:inherit;cursor:pointer}
+.toggle{border:0;border-radius:8px;background:transparent;color:#607089;padding:7px 11px;font-size:12px;font-weight:650;transition:background .15s,color .15s,box-shadow .15s}
+.toggle[aria-pressed=true]{background:#fff;color:#293d70;box-shadow:0 1px 5px #1c315015}
+.search{display:flex;align-items:center;gap:7px;min-width:0}
+#q{width:220px;min-width:80px;height:36px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;outline:none}
+#q:focus{border-color:#9caff8;box-shadow:0 0 0 3px #4868e81b}
+.action{height:36px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#42536c;padding:0 11px;font-size:12px;font-weight:650;transition:background .15s,border .15s,color .15s,box-shadow .15s}
+.action:hover{border-color:#cdd7e6;background:#f8faff}
+.action.primary{border-color:var(--blue);background:var(--blue);color:#fff}
+.action.primary:hover{background:#3e5bd2}
+.refresh{display:grid;width:36px;place-items:center;padding:0;font-size:19px}
+.icon-button{display:grid;width:36px;flex:none;place-items:center;padding:0}
+.icon-button[aria-pressed=true]{border-color:#aab9f6;background:#edf1ff;color:#344fc5;box-shadow:inset 0 0 0 1px #4868e844}
+.icon-button svg,.page-link svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.page-link{display:flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+#status{max-width:150px;overflow:hidden;color:var(--muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.workspace{position:absolute;inset:0;min-height:0}
+.map-panel{position:absolute;inset:0;overflow:hidden;border:0;border-radius:0;background:#fff;box-shadow:none}
+#plot{position:absolute;inset:0;width:100%;height:100%}
+.map-loading{position:absolute;z-index:2;top:50%;left:50%;display:flex;align-items:center;gap:10px;padding:12px 16px;transform:translate(-50%,-50%);border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 8px 28px #243a5a18;color:#4f6078;font-size:13px;pointer-events:none}
+.map-loading[hidden]{display:none}
+.spinner{width:16px;height:16px;border:2px solid #dce4f2;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.side{position:fixed;z-index:5;top:70px;right:20px;display:none;flex-direction:column;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow:hidden}
+.side.open{display:flex}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 14px 12px 17px;border-bottom:1px solid #edf0f5;cursor:grab;touch-action:none;user-select:none}
+.side-head:active{cursor:grabbing}
+h2{margin:0;font-size:14px;letter-spacing:-.1px}
+.helper{margin:3px 0 0;color:var(--muted);font-size:11px}
+.close{display:grid;place-items:center;flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#64738a;font-size:21px;line-height:1}
+.close:hover{background:#f0f3f8;color:#273852}
+.side-content{min-height:0;overflow:auto;padding:13px 15px}
+#hits{display:grid;gap:7px;margin-bottom:14px}
+.hit{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border:1px solid #e9edf4;border-radius:11px;background:#fff;cursor:pointer;transition:border .15s,background .15s}
+.hit:hover{border-color:#cbd6f3;background:#f8faff}
+.score{flex:none;padding:3px 6px;border-radius:6px;background:#edf2ff;color:#425fc8;font-size:10px;font-weight:750}
+.hit-copy{min-width:0}
+.hit-label{overflow-wrap:anywhere;font-size:12px;font-weight:650}
+.hit-kind{margin-top:2px;color:var(--muted);font-size:11px}
+.chunk-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;padding:8px;border:1px solid #e8edf5;border-radius:10px;background:#f8faff}
+.chunk-nav[hidden]{display:none}
+.chunk-nav button{height:30px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#42536c;font-size:11px;font-weight:650}
+.chunk-nav button:hover:not(:disabled){border-color:#cdd7e6;background:#fff}
+.chunk-nav button:disabled{opacity:.42;cursor:default}
+.chunk-position{color:#53627a;font-size:11px;font-weight:650;white-space:nowrap}
+.empty{margin:0;padding:13px;border:1px dashed #dfe6ef;border-radius:11px;color:var(--muted);font-size:12px}
+#preview{padding-top:15px;border-top:1px solid #edf0f5}
+#preview h3{margin:0 0 5px;font-size:14px}
+#preview p{margin:0 0 12px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#preview img{display:block;width:100%;height:auto;margin:10px 0;border-radius:10px}
+#preview pre{max-height:300px;overflow:auto;margin:10px 0 0;padding:12px;border-radius:10px;background:#f6f8fc;color:#34445c;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){.toolbar{top:10px;flex-wrap:wrap;width:calc(100vw - 20px);max-width:480px;gap:6px}.mode-controls{flex:1}.search{flex:1 1 100%;order:3}.search #q{flex:1;width:auto}.side{top:104px;right:10px;max-height:calc(100dvh - 116px)}}
+@media(max-width:420px){.toolbar{width:calc(100vw - 16px);padding:6px}.mode-controls,.dimension-controls{gap:2px;padding:3px}.toggle{padding:7px 9px;font-size:11px}.search{gap:5px}#q{min-width:40px}.action{padding:0 9px}#status{max-width:92px;margin-left:auto}}
+</style>
+<main class="shell">
+  <section class="toolbar" aria-label="Map controls">
+    <div class="mode-controls" role="group" aria-label="Point representation">
+      <button class="toggle" data-mode="chunks" aria-pressed="true">Chunks</button>
+      <button class="toggle" data-mode="documents" aria-pressed="false">Documents</button>
+    </div>
+    <div class="dimension-controls" role="group" aria-label="Projection dimensions">
+      <button class="toggle" data-dim="2" aria-pressed="true">2D</button>
+      <button class="toggle" data-dim="3" aria-pressed="false">3D</button>
+    </div>
+    <div class="search">
+      <input id="q" placeholder="Search the map…" aria-label="Search the map">
+      <button class="action primary icon-button" id="search" type="button" aria-label="Explore query" title="Explore query">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+      </button>
+      <button class="action refresh" id="re" type="button" aria-label="Refresh this projection" title="Refresh this projection">↻</button>
+      <button class="action icon-button" id="legend-toggle" type="button" aria-label="Show legend" title="Show legend" aria-pressed="false" aria-controls="plot">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="6" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle><circle cx="5" cy="18" r="1.5"></circle><path d="M10 6h9M10 12h9M10 18h9"></path></svg>
+      </button>
+      <a class="action page-link" href="/status/live" title="Open indexing status">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"></path><path d="M8 9h8M8 13h5M8 16h3"></path></svg>
+        Status
+      </a>
+    </div>
+    <span id="status" role="status">Connecting…</span>
+  </section>
+  <section class="workspace">
+    <section class="map-panel" aria-label="Vector projection">
+      <div id="plot"></div>
+    </section>
+    <div class="map-loading" id="map-loading" role="status" aria-live="polite" hidden>
+      <span class="spinner" aria-hidden="true"></span><span id="loading-message"></span>
+    </div>
+    <aside class="panel side" id="inspector" role="dialog" aria-label="Explore nearby content" aria-hidden="true">
+      <div class="side-head" id="inspector-handle">
+        <div><h2>Explore nearby content</h2><p class="helper">Drag this window to move it.</p></div>
+        <button class="close" id="close-inspector" type="button" aria-label="Close window">×</button>
+      </div>
+      <div class="side-content">
+        <div id="hits"><p class="empty">Search for a topic to see its closest matches.</p></div>
+        <div id="preview"><p class="empty">Click a point to preview its content.</p></div>
+      </div>
+    </aside>
+  </section>
+</main>
+<script src="/viz/plotly.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let points = [], found = null, bound = false;
+const view = {mode: "chunks", dim: 2};
+const inspector = $("inspector");
+let legendVisible = false;
+let previewGeneration = 0, searchGeneration = 0;
+let selectedCid = null, selectedDocId = null;
+const pointCache = new Map();
+const pendingPoints = new Map();
+let viewGeneration = 0, loadingGeneration = 0;
+
+function viewKey() {
+  return `${view.mode}:${view.dim}`;
+}
+
+function showLoading(mode, dim) {
+  const generation = ++loadingGeneration;
+  $("map-loading").dataset.generation = String(generation);
+  $("loading-message").textContent =
+    `Computing ${mode === "chunks" ? "chunk" : "document"} ${dim}D projection…`;
+  $("map-loading").hidden = false;
+  return generation;
+}
+
+function hideLoading(generation) {
+  if ($("map-loading").dataset.generation === String(generation)) {
+    $("map-loading").hidden = true;
+  }
+}
+
+async function api(url, options) {
+  const response = await fetch(url, options), body = await response.json();
+  if (!response.ok) throw new Error(body.error || response.status);
+  return body;
+}
+function requestPoints(mode, dim, refresh = false) {
+  const key = `${mode}:${dim}`;
+  if (!refresh && pointCache.has(key)) return Promise.resolve(pointCache.get(key));
+  const pending = pendingPoints.get(key);
+  if (pending) {
+    return refresh ? pending.then(() => requestPoints(mode, dim, true)) : pending;
+  }
+  const request = api(`/viz/points?dim=${dim}&mode=${mode}&refresh=${refresh ? 1 : 0}`)
+    .then(projected => {
+      pointCache.set(key, projected);
+      return projected;
+    })
+    .finally(() => {
+      if (pendingPoints.get(key) === request) pendingPoints.delete(key);
+    });
+  pendingPoints.set(key, request);
+  return request;
+}
+function el(tag, text) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+function updateControls() {
+  document.querySelectorAll("[data-mode]").forEach(button =>
+    button.setAttribute("aria-pressed", String(button.dataset.mode === view.mode)));
+  document.querySelectorAll("[data-dim]").forEach(button =>
+    button.setAttribute("aria-pressed", String(+button.dataset.dim === view.dim)));
+}
+function openInspector() {
+  inspector.classList.add("open");
+  inspector.setAttribute("aria-hidden", "false");
+}
+function closeInspector() {
+  const wasExploring = found !== null || selectedCid !== null;
+  inspector.classList.remove("open");
+  inspector.setAttribute("aria-hidden", "true");
+  resetExplorer();
+  if (wasExploring) draw();
+}
+function topNeighbors() {
+  if (!found) return [];
+  const unique = new Map();
+  for (const point of [...found.neighbors].sort((a, b) => b.score - a.score)) {
+    if (!unique.has(point.cid)) unique.set(point.cid, point);
+  }
+  return [...unique.values()].slice(0, 10);
+}
+function resetExplorer() {
+  previewGeneration++;
+  searchGeneration++;
+  found = null;
+  selectedCid = null;
+  selectedDocId = null;
+  $("q").value = "";
+  $("hits").replaceChildren(el("p", "Search for a topic to see its closest matches."));
+  $("hits").firstChild.className = "empty";
+  $("preview").replaceChildren(el("p", "Click a point to preview its content."));
+  $("preview").firstChild.className = "empty";
+}
+function trace(list, name, marker, showLegend = true) {
+  const is3d = view.dim === 3;
+  const result = {
+    name, type: is3d ? "scatter3d" : "scattergl", mode: "markers", marker,
+    showlegend: showLegend,
+    x: list.map(point => point.xyz[0]), y: list.map(point => point.xyz[1]),
+    text: list.map(point => point.label), customdata: list.map(point => point.cid),
+    hovertemplate: "%{text}<extra>" + name + "</extra>"
+  };
+  if (is3d) result.z = list.map(point => point.xyz[2]);
+  return result;
+}
+function fadedColor(hex) {
+  const channels = [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+  return `rgb(${channels.map(channel => Math.round(channel + (255 - channel) * .78)).join(",")})`;
+}
+function draw() {
+  const groups = {};
+  for (const point of points) (groups[point.group] ??= []).push(point);
+  const size = view.dim === 3 ? 4 : 7;
+  const neighbors = topNeighbors();
+  const neighborCids = new Set(neighbors.map(point => point.cid));
+  const traces = Object.keys(groups).sort().flatMap(group => {
+    const list = groups[group];
+    const name = group.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const marker = {size, color: list[0].color};
+    if (!found) return [trace(list, name, {...marker, opacity: .82})];
+    const faded = list.filter(point => !neighborCids.has(point.cid));
+    const highlighted = list.filter(point => neighborCids.has(point.cid));
+    const result = [];
+    if (faded.length) {
+      result.push(trace(faded, name, {
+        size, color: fadedColor(list[0].color), opacity: 1
+      }, !highlighted.length));
+    }
+    if (highlighted.length) {
+      result.push(trace(highlighted, name, {...marker, opacity: 1, line: {
+        color: "#fff", width: 1
+      }}));
+    }
+    return result;
+  });
+  if (found) {
+    const plotted = new Set(points.map(point => point.cid));
+    const offMapNeighbors = neighbors.filter(point => !plotted.has(point.cid));
+    if (offMapNeighbors.length) {
+      traces.push(trace(offMapNeighbors, "nearest", {
+        size: size + 8, color: "rgba(0,0,0,0)",
+        line: {color: "#26395f", width: 3}, symbol: "circle-open", opacity: 1
+      }, false));
+    }
+    traces.push(trace([{xyz: found.query, label: "query", cid: null}], "query", {
+      size: size + 8, color: "#26395f", symbol: "diamond",
+      line: {color: "#fff", width: 2}, opacity: 1
+    }, false));
+  }
+  const selectedPoint = selectedCid == null ? null : (
+    (view.mode === "documents" && selectedDocId
+      ? points.find(point => point.doc_id === selectedDocId)
+      : points.find(point => point.cid === selectedCid))
+    || found?.neighbors.find(point => point.cid === selectedCid)
+  );
+  if (selectedPoint) {
+    const selected = {...selectedPoint, cid: selectedCid, label: "Selected chunk"};
+    const pointColor = selectedPoint.color || "#ef2675";
+    traces.push(trace([selected], "selection outline", {
+      size: Math.round((size + 26) * .7), color: "#17243a", symbol: "circle"
+    }, false));
+    traces.push(trace([selected], "selection ring", {
+      size: Math.round((size + 15) * .7), color: pointColor, symbol: "circle",
+      line: {color: "#fff", width: 2}
+    }, false));
+  }
+  const layout = {
+    paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    font: {family: "system-ui, -apple-system, Segoe UI, sans-serif", color: "#53627a", size: 11},
+    margin: {l: 8, r: 8, t: 10, b: 8}, hovermode: "closest", dragmode: "pan",
+    showlegend: legendVisible,
+    uirevision: `${view.mode}:${view.dim}`,
+    legend: {
+      orientation: "v", x: .015, y: .98, xanchor: "left", yanchor: "top",
+      bgcolor: "rgba(255,255,255,.92)", bordercolor: "#e4eaf2", borderwidth: 1,
+      font: {size: 10}
+    },
+  };
+  if (view.dim === 2) {
+    layout.xaxis = {showgrid: true, gridcolor: "#edf1f7", zeroline: false, showticklabels: false};
+    layout.yaxis = {showgrid: true, gridcolor: "#edf1f7", zeroline: false, showticklabels: false};
+  } else {
+    const axis = {showbackground: false, showticklabels: false, showgrid: true, gridcolor: "#edf1f7"};
+    layout.scene = {bgcolor: "#fff", aspectmode: "auto", dragmode: "pan",
+      xaxis: {...axis}, yaxis: {...axis}, zaxis: {...axis}};
+  }
+  Plotly.react("plot", traces, layout, {
+    responsive: true, displaylogo: false, scrollZoom: true
+  });
+}
+async function preview(cid) {
+  if (cid == null) return;
+  const generation = ++previewGeneration;
+  selectedCid = cid;
+  selectedDocId = points.find(point => point.cid === cid)?.doc_id ?? null;
+  draw();
+  openInspector();
+  const box = $("preview");
+  try {
+    const data = await api("/viz/chunk/" + cid);
+    if (generation !== previewGeneration) return;
+    selectedDocId = data.doc_id;
+    draw();
+    const navigation = el("div", "");
+    navigation.className = "chunk-nav";
+    navigation.hidden = data.chunk_count <= 1;
+    const previous = el("button", "Previous");
+    previous.type = "button";
+    previous.disabled = data.prev_cid == null;
+    previous.onclick = () => preview(data.prev_cid);
+    const position = el("span", data.page == null
+      ? `Chunk ${data.chunk_position} of ${data.chunk_count}`
+      : `Page ${data.page} of ${data.chunk_count}`);
+    position.className = "chunk-position";
+    const next = el("button", "Next");
+    next.type = "button";
+    next.disabled = data.next_cid == null;
+    next.onclick = () => preview(data.next_cid);
+    navigation.append(previous, position, next);
+    box.replaceChildren(
+      el("h3", data.title || data.kind),
+      el("p", (data.path || "memory") + (data.page ? " · page " + data.page : "")),
+      navigation);
+    if (data.image) {
+      const image = el("img", "");
+      image.src = data.image;
+      box.append(image);
+    }
+    if (data.text) box.append(el("pre", data.text));
+  } catch (error) {
+    if (generation === previewGeneration) box.textContent = error.message;
+  }
+}
+async function run(task, generation = viewGeneration) {
+  $("status").textContent = "Updating map…";
+  try {
+    await task();
+    if (generation === viewGeneration) {
+      $("status").textContent = `${points.length.toLocaleString()} ${view.mode} · ${view.dim}D`;
+    }
+  } catch (error) {
+    if (generation === viewGeneration) $("status").textContent = error.message;
+  }
+}
+async function search() {
+  const generation = ++searchGeneration;
+  const key = viewKey();
+  const text = $("q").value.trim();
+  selectedCid = null;
+  selectedDocId = null;
+  const result = text ? await api("/viz/query", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({text, dim: view.dim, mode: view.mode})
+  }) : null;
+  if (generation !== searchGeneration || key !== viewKey()) return;
+  found = result;
+  if (text) openInspector();
+  const hits = topNeighbors();
+  $("hits").replaceChildren(...(hits.length ? hits.map(hit => {
+    const item = el("div", "");
+    item.className = "hit";
+    const score = el("span", hit.score.toFixed(3));
+    score.className = "score";
+    const copy = el("div", "");
+    copy.className = "hit-copy";
+    const label = el("div", "");
+    label.innerHTML = hit.label;
+    label.className = "hit-label";
+    const kind = el("div", hit.kind);
+    kind.className = "hit-kind";
+    copy.append(label, kind);
+    item.append(score, copy);
+    item.onclick = () => preview(hit.cid);
+    return item;
+  }) : [el("p", text ? "No nearby matches." : "Search for a topic to see its closest matches.")]));
+  if (!hits.length) $("hits").firstChild.className = "empty";
+  draw();
+}
+async function load(refresh) {
+  const mode = view.mode, dim = view.dim, key = viewKey();
+  const cached = !refresh && pointCache.get(key);
+  const loading = cached ? null : showLoading(mode, dim);
+  try {
+    const projected = cached || await requestPoints(mode, dim, refresh);
+    if (key !== viewKey()) return;
+    points = projected;
+    found = null;
+    draw();
+    if (!bound) {
+      $("plot").on("plotly_click", event => preview(event.points[0].customdata));
+      bound = true;
+    }
+    await search();
+  } finally {
+    if (loading !== null) hideLoading(loading);
+  }
+}
+async function precomputeViews() {
+  const generation = viewGeneration;
+  const views = [
+    ["chunks", 2], ["chunks", 3], ["documents", 2], ["documents", 3]
+  ].filter(([mode, dim]) => !pointCache.has(`${mode}:${dim}`));
+  for (let i = 0; i < views.length; i++) {
+    const [mode, dim] = views[i];
+    if (generation === viewGeneration) {
+      $("status").textContent = `Preparing map views ${i + 1}/${views.length}…`;
+    }
+    try {
+      await requestPoints(mode, dim);
+    } catch (error) {
+      console.error(`Could not precompute ${mode} ${dim}D projection:`, error);
+    }
+  }
+  if (generation === viewGeneration) {
+    $("status").textContent = `${points.length.toLocaleString()} ${view.mode} · ${view.dim}D`;
+  }
+}
+function resetInspector() {
+  inspector.classList.remove("open");
+  inspector.setAttribute("aria-hidden", "true");
+  resetExplorer();
+}
+function switchView(change) {
+  Object.assign(view, change);
+  const generation = ++viewGeneration;
+  updateControls();
+  found = null;
+  resetInspector();
+  const cached = pointCache.get(viewKey());
+  if (cached) {
+    points = cached;
+    $("map-loading").hidden = true;
+    draw();
+    run(search, generation);
+  } else {
+    points = [];
+    draw();
+    run(() => load(false), generation);
+  }
+}
+document.querySelectorAll("[data-mode]").forEach(button => button.onclick = () => {
+  switchView({mode: button.dataset.mode});
+});
+document.querySelectorAll("[data-dim]").forEach(button => button.onclick = () => {
+  switchView({dim: +button.dataset.dim});
+});
+$("re").onclick = () => run(() => load(true));
+$("search").onclick = () => run(search);
+$("legend-toggle").onclick = event => {
+  legendVisible = !legendVisible;
+  event.currentTarget.setAttribute("aria-pressed", String(legendVisible));
+  const label = legendVisible ? "Hide legend" : "Show legend";
+  event.currentTarget.setAttribute("aria-label", label);
+  event.currentTarget.title = label;
+  if (points.length) draw();
+};
+$("q").onkeydown = event => { if (event.key === "Enter") run(search); };
+$("close-inspector").onclick = closeInspector;
+const inspectorHandle = $("inspector-handle");
+let drag = null;
+inspectorHandle.addEventListener("pointerdown", event => {
+  if (event.target.closest("#close-inspector")) return;
+  const rect = inspector.getBoundingClientRect();
+  drag = {x: event.clientX, y: event.clientY, left: rect.left, top: rect.top};
+  inspector.style.left = `${rect.left}px`;
+  inspector.style.top = `${rect.top}px`;
+  inspector.style.right = "auto";
+  inspectorHandle.setPointerCapture(event.pointerId);
+});
+inspectorHandle.addEventListener("pointermove", event => {
+  if (!drag) return;
+  const maxLeft = window.innerWidth - inspector.offsetWidth - 8;
+  const maxTop = window.innerHeight - inspector.offsetHeight - 8;
+  const left = Math.max(8, Math.min(maxLeft, drag.left + event.clientX - drag.x));
+  const top = Math.max(8, Math.min(maxTop, drag.top + event.clientY - drag.y));
+  inspector.style.left = `${left}px`;
+  inspector.style.top = `${top}px`;
+});
+function stopDragging() {
+  drag = null;
+}
+inspectorHandle.addEventListener("pointerup", stopDragging);
+inspectorHandle.addEventListener("pointercancel", stopDragging);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeInspector();
+});
+updateControls();
+run(() => load(false)).then(() => precomputeViews());
+</script>

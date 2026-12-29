@@ -1,0 +1,290 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ragmem status</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#6d7b91;--line:#e4eaf2;--blue:#4868e8;--teal:#20a88a;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{max-width:1120px;margin:0 auto;padding:42px 28px 56px}
+.topbar{display:flex;align-items:center;gap:14px;margin-bottom:28px}
+.brand{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#536fe8,#344cb8);color:#fff;font-size:21px;font-weight:750;box-shadow:0 7px 18px #3e5bd333}
+.page-link{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #dfe7ef;border-radius:9px;background:#fff;color:#43536a;font-size:12px;font-weight:650;text-decoration:none;white-space:nowrap}
+.page-link:hover{border-color:#cdd7e6;background:#f8faff}
+.page-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+h1{font-size:23px;line-height:1.2;letter-spacing:-.4px;margin:0}
+.subtitle{margin:4px 0 0;color:var(--muted);font-size:13px}
+.live{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid #dfe7ef;border-radius:999px;background:#fff;color:#43536a;font-size:12px;font-weight:650}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px #20a88a1c}
+.dot.reconnecting{background:#d89a21;box-shadow:0 0 0 3px #d89a211c}
+#updated{margin:-14px 0 20px;color:var(--muted);font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.card,.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 5px 18px #243a5a08}
+.card{min-height:120px;padding:18px 19px}
+.label{display:block;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.035em;text-transform:uppercase}
+.metric{display:block;margin-top:13px;color:var(--ink);font-size:27px;font-weight:720;letter-spacing:-.7px;line-height:1.15}
+#eta{font-size:19px;letter-spacing:-.3px}
+.panel{padding:22px 24px;margin-top:16px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+h2{margin:0;font-size:16px;letter-spacing:-.2px}
+.helper{color:var(--muted);font-size:12px}
+.progress-track{height:11px;margin:19px 0 10px;overflow:hidden;border-radius:99px;background:#e9eef6}
+.progress-fill{width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4b6be9,#22aa91);transition:width .5s ease}
+.progress-track.scanning .progress-fill{width:38%;animation:scan 1.4s ease-in-out infinite alternate}
+@keyframes scan{from{transform:translateX(-20%)}to{transform:translateX(165%)}}
+#progress{margin:0;color:#516179;font-size:13px}
+.current{display:flex;align-items:center;gap:14px;margin-top:19px;padding:14px 16px;border:1px solid #e8edf5;border-radius:12px;background:#f8faff}
+.current-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#e9efff;color:#4562d4;font-size:16px;font-weight:700}
+.current-info{min-width:0;flex:1}
+.current-label{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+#current-name{display:block;overflow:hidden;margin-top:2px;color:var(--ink);font-size:13px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
+#current-path{display:block;overflow:hidden;color:var(--muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.chunk-pill{flex:none;padding:6px 10px;border-radius:999px;background:#e8f7f3;color:#147d69;font-size:12px;font-weight:700;white-space:nowrap}
+.table-wrap{overflow:hidden;padding:0}
+.table-head{padding:21px 24px 12px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 24px;border-top:1px solid #edf0f5;text-align:left}
+th{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+td{font-size:13px}
+td:not(:first-child),th:not(:first-child){text-align:right}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f8faff}
+.group-row td{background:#f8faff;font-weight:700}
+.kind{display:inline-flex;align-items:center;gap:9px;font-weight:650}
+.kind-dot{width:8px;height:8px;border-radius:50%;background:#7387ec}
+.kind-dot.image{background:#28aa8f}
+.kind-dot.memory{background:#a06bdd}
+.group-toggle{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;cursor:pointer}
+.group-toggle:hover{color:#344fc5}
+.group-toggle:focus-visible{outline:2px solid #4868e8;outline-offset:3px;border-radius:3px}
+.group-label-aligned{display:inline-flex;align-items:center;gap:8px}
+.group-chevron{width:7px;height:7px;flex:none;margin-top:-4px;transform:rotate(45deg);border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transition:transform .15s}
+.group-toggle[aria-expanded=false] .group-chevron{margin-top:0;transform:rotate(-45deg)}
+.group-chevron-placeholder{margin-top:0;transform:none;border:0;visibility:hidden}
+.subrow .kind{margin-left:20px;color:var(--muted);font-weight:550}
+.subrow .kind-dot{width:6px;height:6px;opacity:.65}
+.failed-panel{padding:0}
+.failed-panel summary{padding:18px 24px;cursor:pointer;font-size:13px}
+.failed-panel summary .helper{margin-left:10px}
+.failed-files{list-style:none;margin:0;padding:0 24px 12px}
+.failed-file{padding:12px 0;border-top:1px solid #edf0f5}
+.failed-path{display:block;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.failed-message{display:block;margin-top:3px;color:#a34141;font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+#error{margin:14px 2px 0;color:#a34141;font-size:12px}
+#error:empty{display:none}
+@media(max-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.shell{padding:28px 18px 40px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.shell{padding:22px 14px 32px}.topbar{flex-wrap:wrap}.cards{gap:9px}.card{min-height:105px;padding:14px}.metric{font-size:23px}#eta{font-size:16px}.panel{padding:17px 15px}.table-head{padding:18px 16px 10px}th,td{padding:11px 14px}.current{align-items:flex-start;gap:10px}.chunk-pill{padding:5px 8px;font-size:11px}.failed-panel{padding:0}.failed-panel summary{padding:16px}.failed-files{padding:0 16px 10px}}
+</style>
+<main class="shell">
+  <header class="topbar">
+    <div class="brand" aria-hidden="true">R</div>
+    <div><h1>Ragmem</h1><p class="subtitle">Indexing overview</p></div>
+    <a class="page-link" href="/viz" title="Open vector map">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"></path><path d="m7 15 4-5 3 2 5-6"></path><circle cx="7" cy="15" r="1"></circle><circle cx="11" cy="10" r="1"></circle><circle cx="14" cy="12" r="1"></circle><circle cx="19" cy="6" r="1"></circle></svg>
+      Vector map
+    </a>
+    <div class="live"><span class="dot" id="live-dot"></span><span id="live-label">Live status</span></div>
+  </header>
+  <p id="updated">Connecting to local index…</p>
+  <section class="cards" aria-label="Index summary">
+    <article class="card"><span class="label">Memories</span><strong class="metric" id="memories">—</strong></article>
+    <article class="card"><span class="label">Documents</span><strong class="metric" id="documents">—</strong></article>
+    <article class="card"><span class="label">Chunks / vectors</span><strong class="metric" id="chunks">—</strong></article>
+    <article class="card"><span class="label">Status</span><strong class="metric" id="phase">—</strong></article>
+    <article class="card"><span class="label">Estimated remaining</span><strong class="metric" id="eta">—</strong></article>
+  </section>
+  <section class="panel" aria-labelledby="progress-title">
+    <div class="panel-head"><h2 id="progress-title">Indexing progress</h2><span class="helper">Updates automatically</span></div>
+    <div id="bar" class="progress-track" role="progressbar" aria-label="Indexing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+      <div id="bar-fill" class="progress-fill"></div>
+    </div>
+    <p id="progress">Waiting for status…</p>
+    <div id="current" class="current" hidden>
+      <div class="current-icon" aria-hidden="true">↗</div>
+      <div class="current-info">
+        <span class="current-label">Currently processing</span>
+        <strong id="current-name"></strong>
+        <span id="current-path"></span>
+      </div>
+      <span class="chunk-pill"><span id="current-chunks">— / —</span> chunks</span>
+    </div>
+  </section>
+  <section class="panel table-wrap" aria-labelledby="breakdown-title">
+    <div class="table-head"><h2 id="breakdown-title">Index breakdown</h2></div>
+    <table>
+      <thead><tr><th>Group / file type</th><th>Indexed</th><th>Chunks / vectors</th></tr></thead>
+      <tbody id="kinds"></tbody>
+    </table>
+  </section>
+  <details id="failed-panel" class="panel failed-panel" aria-label="Files that failed to index" hidden>
+    <summary><strong id="failed-count"></strong><span class="helper">Expand to view file paths and errors</span></summary>
+    <ul id="failed-files" class="failed-files"></ul>
+  </details>
+  <p id="error" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const sum = values => Object.values(values).reduce((total, count) => total + count, 0);
+const collapsedGroups = new Set(["document", "image"]);
+const duration = seconds => {
+  if (seconds == null) return "Estimating…";
+  if (seconds <= 0) return "Less than a second";
+  const mins = Math.ceil(seconds / 60);
+  return mins < 60 ? `About ${mins} min` : `About ${Math.floor(mins / 60)} hr ${mins % 60} min`;
+};
+function renderStatus(data) {
+  try {
+    const sync = data.sync;
+    $("memories").textContent = (data.indexed.memory || 0).toLocaleString();
+    $("documents").textContent = (data.indexed.document || 0).toLocaleString();
+    $("chunks").textContent = sum(data.chunks).toLocaleString();
+    const active = sync.phase !== "idle";
+    const phase = sync.phase === "indexing" ? "Indexing" :
+      sync.phase === "scanning" ? "Scanning" : "Up to date";
+    $("phase").textContent = phase;
+    $("live-label").textContent = active ? phase : "Live status";
+    $("eta").textContent = sync.phase === "indexing" && sync.files_remaining
+      ? `${duration(sync.eta_seconds)} (estimate)` : sync.phase === "indexing"
+        ? "Finishing…" : "—";
+    const bar = $("bar");
+    bar.hidden = !active;
+    bar.classList.toggle("scanning", sync.phase === "scanning");
+    if (sync.phase === "indexing") {
+      const percent = sync.files_total
+        ? Math.round(sync.files_done / sync.files_total * 100) : 100;
+      bar.setAttribute("aria-valuenow", percent);
+      bar.setAttribute("aria-valuetext", `${percent}%`);
+      $("bar-fill").style.width = `${percent}%`;
+      $("progress").textContent = sync.files_total
+        ? `${sync.files_done} of ${sync.files_total} files processed; ${sync.files_remaining} remaining.`
+        : "No files need indexing.";
+    } else {
+      bar.removeAttribute("aria-valuenow");
+      bar.setAttribute("aria-valuetext", "Scanning configured folders");
+      $("bar-fill").style.width = "";
+      $("progress").textContent = sync.phase === "scanning"
+        ? "Scanning configured folders…" : "No indexing in progress.";
+    }
+    $("current").hidden = sync.phase !== "indexing" || !sync.current_file;
+    if (!$("current").hidden) {
+      $("current-name").textContent = sync.current_file.split(/[\\/]/).pop();
+      $("current-path").textContent = sync.current_file;
+      const done = sync.current_chunks_done ?? 0;
+      const total = sync.current_chunks_total;
+      $("current-chunks").textContent =
+        `${done.toLocaleString()} / ${total == null ? "?" : total.toLocaleString()}`;
+    }
+    const breakdownRow = (labelText, kind, indexed, chunks, subtype = false, children = []) => {
+      const row = document.createElement("tr");
+      row.className = subtype ? "subrow" : "group-row";
+      const name = document.createElement("td");
+      const label = document.createElement("span");
+      label.className = `kind${subtype ? " kind-subtype" : ""}`;
+      const dot = document.createElement("span");
+      dot.className = `kind-dot ${kind}`;
+      const text = document.createElement("span");
+      text.textContent = labelText;
+      label.append(dot, text);
+      if (children.length) {
+        const expanded = !collapsedGroups.has(kind);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "group-toggle";
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${labelText}`);
+        toggle.setAttribute("aria-controls", children.map(child => child.id).join(" "));
+        const chevron = document.createElement("span");
+        chevron.className = "group-chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        toggle.append(chevron, label);
+        toggle.onclick = () => {
+          const nextExpanded = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", String(nextExpanded));
+          toggle.setAttribute("aria-label", `${nextExpanded ? "Collapse" : "Expand"} ${labelText}`);
+          if (nextExpanded) collapsedGroups.delete(kind);
+          else collapsedGroups.add(kind);
+          children.forEach(child => { child.hidden = !nextExpanded; });
+        };
+        children.forEach(child => { child.hidden = !expanded; });
+        name.append(toggle);
+      } else {
+        if (!subtype) {
+          const alignedLabel = document.createElement("span");
+          alignedLabel.className = "group-label-aligned";
+          const placeholder = document.createElement("span");
+          placeholder.className = "group-chevron group-chevron-placeholder";
+          placeholder.setAttribute("aria-hidden", "true");
+          alignedLabel.append(placeholder, label);
+          name.append(alignedLabel);
+        } else {
+          name.append(label);
+        }
+      }
+      row.append(name);
+      for (const value of [indexed, chunks]) {
+        const cell = document.createElement("td");
+        cell.textContent = value.toLocaleString();
+        row.append(cell);
+      }
+      return row;
+    };
+    const rows = [];
+    for (const kind of ["document", "image"]) {
+      const label = kind === "document" ? "Documents" : "Images";
+      const types = data.file_types[kind] || {};
+      const children = Object.entries(types)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([extension, counts], index) => {
+          const row = breakdownRow(
+            extension ? extension.slice(1).toUpperCase() : "Other",
+            kind, counts.files, counts.chunks, true);
+          row.id = `${kind}-file-type-${index}`;
+          return row;
+        });
+      rows.push(breakdownRow(
+        label, kind, data.indexed[kind] || 0, data.chunks[kind] || 0, false, children));
+      rows.push(...children);
+    }
+    rows.push(breakdownRow(
+      "Memories", "memory", data.indexed.memory || 0, data.chunks.memory || 0));
+    $("kinds").replaceChildren(...rows);
+    const failed = data.failed_files || [];
+    $("failed-panel").hidden = !failed.length;
+    $("failed-count").textContent =
+      `${failed.length} file${failed.length === 1 ? "" : "s"} failed to index`;
+    $("failed-files").replaceChildren(...failed.map(failure => {
+      const item = document.createElement("li");
+      item.className = "failed-file";
+      const path = document.createElement("strong");
+      path.className = "failed-path";
+      path.textContent = failure.path;
+      const message = document.createElement("span");
+      message.className = "failed-message";
+      message.textContent = failure.error;
+      item.append(path, message);
+      return item;
+    }));
+    $("error").textContent = sync.error ? `Last sync error: ${sync.error}` : "";
+    $("updated").textContent = `Live update received ${new Date().toLocaleTimeString()}`;
+  } catch (error) {
+    $("updated").textContent = `Could not display status: ${error.message}`;
+  }
+}
+const events = new EventSource("/status/events");
+let reconnecting = false;
+events.addEventListener("status", event => renderStatus(JSON.parse(event.data)));
+events.onopen = () => {
+  if (reconnecting) {
+    location.reload();
+    return;
+  }
+  $("live-dot").classList.remove("reconnecting");
+  $("live-label").textContent = "Live status";
+};
+events.onerror = () => {
+  reconnecting = true;
+  $("live-dot").classList.add("reconnecting");
+  $("live-label").textContent = "Reconnecting…";
+};
+</script>
