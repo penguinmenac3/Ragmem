@@ -1,0 +1,12 @@
+folders = ["/home/mfuerst/Wissen/", "/home/mfuerst/Papierkram/", "/home/mfuerst/Notizen (Shared)/", "/home/mfuerst/Notizen/"]
+data_dir = "~/.ragmem"
+exclude = []          # extra name patterns, e.g. ["*.log", "Private"]
+max_file_mb = 25
+max_pdf_mb = 500
+chunk_size = 3000
+chunk_overlap = 200
+model = "embeddinggemma-2"
+llama_cpp_url = "http://127.0.0.1:9931"
+port = 8765
+viz_max_points = 200000  # random sample shown at /viz
+rescan_seconds = 300
